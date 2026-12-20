@@ -10,10 +10,14 @@ The public module table lives in `docs/CONFIGURATION.md`. Keys accepted by the
 renderer:
 
 `os`, `kernel`, `hostname`/`host`, `user`, `uptime`, `datetime`, `packages`,
-`packages:<manager>`, `shell`, `terminal`, `wm`, `cpu`, `gpu`, `memory`,
-`swap`, `disk`, `battery`, `local_ip`, `local_ip:v6`, `public_ip`,
-`interfaces`, `palette`, plus plugin keys (`plugin:<name>`) and group entries
-in `modules`.
+`packages:<manager>`, `shell`, `terminal`, `wm`, `cpu`, `cpu:temp`,
+`cpu:power`, `cpu:vendor`, `cpu:microcode`, `cpu:topology`, `cpu:caches`,
+`virtualization`, `cgroup`, `gpu`, `memory`, `swap`, `disk`, `disk:health`,
+`disk:io`, `disk:inodes`, `disk:partitions`, `disk:devices`, `power_supplies`,
+`sensors`, `firmware`, `memory:hardware`, `pci`, `displays`, `battery`,
+`local_ip`, `local_ip:v6`, `public_ip`, `interfaces`, `interfaces:link`,
+`neighbors`, `dns`, `wifi`, `palette`, plus plugin keys (`plugin:<name>`) and
+group entries in `modules`.
 
 `collect_module_keys()` in `src/info/mod.rs` flattens groups and nested module
 entries into a `HashSet` so probes only run when needed.
@@ -23,10 +27,11 @@ entries into a `HashSet` so probes only run when needed.
 `Info::with_config(config, benchmark)` (`src/info/mod.rs`):
 
 1. Determine needed keys.
-2. Initialize only required sysinfo containers concurrently:
-   - `System::new_with_specifics` for CPU/memory/swap;
-   - `Disks::new_with_refreshed_list` for disk;
-   - `Networks::new_with_refreshed_list` for network/IP.
+2. Initialize only required sinf containers concurrently:
+   - `System::new_with_specifics` for CPU/memory/cgroup/extended CPU;
+   - `Disks::new_with_refreshed_list` for disk and partitions;
+   - `Networks::new_with_refreshed_list` for network/IP/neighbours;
+   - `Hardware::new` for power supplies, sensors and hardware inventory.
 3. Load the 300-second package and public-IP caches unless disabled.
 4. Run independent probes in parallel: GPU, battery, datetime, packages,
    public IP, info plugins.
@@ -59,9 +64,19 @@ and public IP use a 300 s TTL; `--clean-cache` removes the file. Disable with
 | `local_ip`, `local_ip_v6`, `network_interfaces` | `system::*` with `Networks`. |
 | `public_ip` | `system::get_public_ip_info(true)` with cache. |
 | `plugin_info` | `load_plugin_info(&config.info_plugins)` (parallel subprocesses). |
+| `extra.cpu_*` | `info/extra/cpu.rs` from one `System::cpu_details()` snapshot. |
+| `extra.virtualization` | `info/extra/virtualization.rs` (`System::virtualization()`). |
+| `extra.cgroup` | `info/extra/cgroup.rs` (`System::cgroup_details()`). |
+| `extra.disk_partitions` | `info/extra/disk.rs` (`Disks::partitions()`). |
+| `extra.interface_links`, `extra.neighbors` | `info/extra/network.rs` (`Networks`). |
+| `extra.power_supplies`, `extra.sensors`, `extra.firmware`, `extra.memory_hardware`, `extra.pci_devices`, `extra.displays`, `extra.storage_devices` | `info/extra/inventory/` from one `Hardware::new()` snapshot; `power.rs`/`sensors.rs` format lists. |
 
 Formatting helpers: `src/info/format.rs` (bytes/GiB, row text),
-`src/info/hardware.rs`, `src/info/software.rs`, `src/info/system.rs`.
+`src/info/hardware.rs`, `src/info/software.rs`, `src/info/system.rs`, and the
+bounded formatters under `src/info/extra/` (one file per probe family, shared
+units/sanitizing in `extra/util.rs`). Extended hardware probes require the
+sinf `hardware` Cargo feature; the `sinf` dependency enables `disk`,
+`hardware`, `network` and `system`.
 
 ## Platform layers
 
